@@ -1,5 +1,23 @@
+using Domain.Entities.Customers;
+using Domain.Entities.Orders;
+using Domain.Entities.Payments;
+using Domain.Entities.Products;
 using Microsoft.EntityFrameworkCore;
 
 namespace Infrastructure.DataBase.Context;
 
-public class ApplicationDbContext : DbContext { }
+public sealed partial class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options)
+  : DbContext(options)
+{
+  public DbSet<Customer> Customers => Set<Customer>();
+  public DbSet<Product> Products => Set<Product>();
+  public DbSet<Order> Orders => Set<Order>();
+  public DbSet<OrderItem> OrderItems => Set<OrderItem>();
+  public DbSet<Payment> Payments => Set<Payment>();
+
+  protected override void OnModelCreating(ModelBuilder modelBuilder)
+  {
+    base.OnModelCreating(modelBuilder);
+    modelBuilder.ApplyConfigurationsFromAssembly(typeof(ApplicationDbContext).Assembly);
+  }
+}
