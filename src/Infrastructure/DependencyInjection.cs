@@ -5,10 +5,10 @@ namespace Infrastructure;
 
 public static class DependencyInjection
 {
-    public static IServiceCollection AddInfrastructure(this IServiceCollection services)
-    {
-        services.AddScoped<IDomainEventsDispatcher, DomainEventsDispatcher>();
+  public static IServiceCollection AddInfrastructure(this IServiceCollection services)
+  {
+    services.AddScoped<IDomainEventsDispatcher, DomainEventsDispatcher>();
 
-        return services;
-    }
+    return services;
+  }
 }

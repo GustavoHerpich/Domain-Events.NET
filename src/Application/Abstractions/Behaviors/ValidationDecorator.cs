@@ -1,65 +1,77 @@
 using Application.Abstractions.Messaging;
 using FluentValidation;
 using FluentValidation.Results;
-using SharedKernel;
+using SharedKernel.Result;
 
 namespace Application.Abstractions.Behaviors;
 
 internal sealed class ValidationDecorator
 {
-    internal sealed class CommandHandler<TCommand, TResponse>(
-        ICommandHandler<TCommand, TResponse> innerHandler,
-        IEnumerable<IValidator<TCommand>> validators)
-        : ICommandHandler<TCommand, TResponse>
-        where TCommand : ICommand<TResponse>
-
+  internal sealed class CommandHandler<TCommand, TResponse>(
+    ICommandHandler<TCommand, TResponse> innerHandler,
+    IEnumerable<IValidator<TCommand>> validators
+  ) : ICommandHandler<TCommand, TResponse>
+    where TCommand : ICommand<TResponse>
+  {
+    public async Task<Result<TResponse>> Handle(
+      TCommand command,
+      CancellationToken cancellationToken
+    )
     {
-        public async Task<Result<TResponse>> Handle(TCommand command, CancellationToken cancellationToken)
-        {
-            ValidationFailure[] validationFailures = await ValidationsAsync(command, validators);
+      ValidationFailure[] validationFailures = await ValidationsAsync(command, validators);
 
-            if (validationFailures.Length == 0)
-                return await innerHandler.Handle(command, cancellationToken);
+      if (validationFailures.Length == 0)
+        return await innerHandler.Handle(command, cancellationToken);
 
-            return Result.Failure<TResponse>(CreateValidationError(validationFailures));
-        }
+      return Result.Failure<TResponse>(CreateValidationError(validationFailures));
     }
-    internal sealed class CommandBaseHandler<TCommand>(
-        ICommandHandler<TCommand> innerHandler,
-        IEnumerable<IValidator<TCommand>> validators)
-        : ICommandHandler<TCommand>
-        where TCommand : ICommand
+  }
 
+  internal sealed class CommandBaseHandler<TCommand>(
+    ICommandHandler<TCommand> innerHandler,
+    IEnumerable<IValidator<TCommand>> validators
+  ) : ICommandHandler<TCommand>
+    where TCommand : ICommand
+  {
+    public async Task<Result> Handle(TCommand command, CancellationToken cancellationToken)
     {
-        public async Task<Result> Handle(TCommand command, CancellationToken cancellationToken)
-        {
-            ValidationFailure[] validationFailures = await ValidationsAsync(command, validators);
+      ValidationFailure[] validationFailures = await ValidationsAsync(command, validators);
 
-            if (validationFailures.Length == 0)
-                return await innerHandler.Handle(command, cancellationToken);
+      if (validationFailures.Length == 0)
+        return await innerHandler.Handle(command, cancellationToken);
 
-            return Result.Failure(CreateValidationError(validationFailures));
-        }
+      return Result.Failure(CreateValidationError(validationFailures));
     }
-    private static async Task<ValidationFailure[]> ValidationsAsync<TCommand>(
-        TCommand command,
-        IEnumerable<IValidator<TCommand>> validators)
-    {
-        if (!validators.Any())
-            return [];
+  }
 
-        var context = new ValidationContext<TCommand>(command);
+  private static async Task<ValidationFailure[]> ValidationsAsync<TCommand>(
+    TCommand command,
+    IEnumerable<IValidator<TCommand>> validators
+  )
+  {
+    if (!validators.Any())
+      return [];
 
-        ValidationResult[] validationResults =
-            await Task.WhenAll(validators.Select(validator => validator.ValidateAsync(context)));
+    var context = new ValidationContext<TCommand>(command);
 
-        ValidationFailure[] validationFailures =
-            [.. validationResults
-                .Where(validationResult => !validationResult.IsValid)
-                .SelectMany(validationResult => validationResult.Errors)];
+    ValidationResult[] validationResults = await Task.WhenAll(
+      validators.Select(validator => validator.ValidateAsync(context))
+    );
 
-        return validationFailures;
-    }
-    private static ValidationError CreateValidationError(ValidationFailure[] validationFailures)
-        => new(validationFailures.Select(failure => Error.Failure(failure.ErrorCode, failure.ErrorMessage)).ToArray());
+    ValidationFailure[] validationFailures =
+    [
+      .. validationResults
+        .Where(validationResult => !validationResult.IsValid)
+        .SelectMany(validationResult => validationResult.Errors),
+    ];
+
+    return validationFailures;
+  }
+
+  private static ValidationError CreateValidationError(ValidationFailure[] validationFailures) =>
+    new(
+      validationFailures
+        .Select(failure => Error.Failure(failure.ErrorCode, failure.ErrorMessage))
+        .ToArray()
+    );
 }
